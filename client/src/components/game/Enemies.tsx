@@ -2,6 +2,7 @@ import { useRef, useMemo, useState, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useCaveGame, LEVELS, WeaponType } from "@/lib/stores/useCaveGame";
+import { PlayerPositionRef } from "@/lib/stores/usePlayerPosition";
 
 interface EnemyProps {
   position: [number, number, number];
@@ -25,12 +26,14 @@ function getWeaponDamage(weapon: WeaponType, attackType: "light" | "heavy" | nul
 function ShadowEel({ position, onDefeat, id }: EnemyProps) {
   const meshRef = useRef<THREE.Group>(null);
   const [health, setHealth] = useState(30);
+  const wasAttackingRef = useRef(false);
   const timeOffset = useMemo(() => id * 1.5, [id]);
+  const attackCooldownRef = useRef(0);
   
-  const { isAttacking, attackType, weapon, playerStats, takeDamage, showDialogue } = useCaveGame();
+  const { isAttacking, attackType, weapon, takeDamage, showDialogue, phase } = useCaveGame();
   
-  useFrame((state) => {
-    if (!meshRef.current || health <= 0) return;
+  useFrame((state, delta) => {
+    if (!meshRef.current || health <= 0 || phase !== "playing") return;
     
     const time = state.clock.elapsedTime + timeOffset;
     meshRef.current.position.x = position[0] + Math.sin(time * 2) * 3;
@@ -42,15 +45,20 @@ function ShadowEel({ position, onDefeat, id }: EnemyProps) {
       -Math.sin(time * 1.8) * 2
     );
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
-    if (dist < 2 && Math.random() < 0.01) {
-      takeDamage(5);
-      showDialogue("The eel strikes!");
+    if (attackCooldownRef.current > 0) {
+      attackCooldownRef.current -= delta;
     }
     
-    if (isAttacking && dist < 2.5) {
+    if (dist < 2 && attackCooldownRef.current <= 0) {
+      takeDamage(5);
+      showDialogue("The eel strikes!");
+      attackCooldownRef.current = 1.5;
+    }
+    
+    if (isAttacking && !wasAttackingRef.current && dist < 2.5) {
       const damage = getWeaponDamage(weapon, attackType);
       setHealth((h) => {
         const newHealth = h - damage;
@@ -60,6 +68,7 @@ function ShadowEel({ position, onDefeat, id }: EnemyProps) {
         return newHealth;
       });
     }
+    wasAttackingRef.current = isAttacking;
   });
   
   if (health <= 0) return null;
@@ -83,13 +92,15 @@ function CaveCrawler({ position, onDefeat, id }: EnemyProps) {
   const meshRef = useRef<THREE.Group>(null);
   const [health, setHealth] = useState(40);
   const [isAlerted, setIsAlerted] = useState(false);
+  const wasAttackingRef = useRef(false);
+  const attackCooldownRef = useRef(0);
   
   const { isAttacking, attackType, weapon, takeDamage, showDialogue, phase } = useCaveGame();
   
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!meshRef.current || health <= 0 || phase !== "playing") return;
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
     if (dist < 8 && !isAlerted) {
@@ -106,11 +117,16 @@ function CaveCrawler({ position, onDefeat, id }: EnemyProps) {
     
     meshRef.current.position.y = position[1] + Math.abs(Math.sin(state.clock.elapsedTime * 8)) * 0.1;
     
-    if (dist < 1.5 && Math.random() < 0.02) {
-      takeDamage(8);
+    if (attackCooldownRef.current > 0) {
+      attackCooldownRef.current -= delta;
     }
     
-    if (isAttacking && dist < 2) {
+    if (dist < 1.5 && attackCooldownRef.current <= 0) {
+      takeDamage(8);
+      attackCooldownRef.current = 1;
+    }
+    
+    if (isAttacking && !wasAttackingRef.current && dist < 2) {
       const damage = getWeaponDamage(weapon, attackType);
       setHealth((h) => {
         const newHealth = h - damage;
@@ -120,6 +136,7 @@ function CaveCrawler({ position, onDefeat, id }: EnemyProps) {
         return newHealth;
       });
     }
+    wasAttackingRef.current = isAttacking;
   });
   
   if (health <= 0) return null;
@@ -154,13 +171,14 @@ function StoneGolem({ position, onDefeat, id }: EnemyProps) {
   const [health, setHealth] = useState(100);
   const [isAwake, setIsAwake] = useState(false);
   const [attackCooldown, setAttackCooldown] = useState(0);
+  const wasAttackingRef = useRef(false);
   
   const { isAttacking, attackType, weapon, takeDamage, showDialogue, phase } = useCaveGame();
   
   useFrame((state, delta) => {
     if (!meshRef.current || health <= 0 || phase !== "playing") return;
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
     if (!isAwake && dist < 6) {
@@ -185,7 +203,7 @@ function StoneGolem({ position, onDefeat, id }: EnemyProps) {
       }
     }
     
-    if (isAttacking && dist < 2.5) {
+    if (isAttacking && !wasAttackingRef.current && dist < 2.5) {
       const damage = getWeaponDamage(weapon, attackType);
       setHealth((h) => {
         const newHealth = h - damage * 0.5;
@@ -196,6 +214,7 @@ function StoneGolem({ position, onDefeat, id }: EnemyProps) {
         return newHealth;
       });
     }
+    wasAttackingRef.current = isAttacking;
   });
   
   if (health <= 0) return null;
@@ -236,13 +255,15 @@ function BlindHunter({ position, onDefeat, id }: EnemyProps) {
   const [health, setHealth] = useState(60);
   const [isSearching, setIsSearching] = useState(false);
   const [lastKnownPos, setLastKnownPos] = useState<THREE.Vector3 | null>(null);
+  const wasAttackingRef = useRef(false);
+  const attackCooldownRef = useRef(0);
   
   const { isAttacking, attackType, weapon, movementMode, playerStats, takeDamage, showDialogue, phase } = useCaveGame();
   
   useFrame((state, delta) => {
     if (!meshRef.current || health <= 0 || phase !== "playing") return;
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
     let noiseLevel = 0;
@@ -251,7 +272,7 @@ function BlindHunter({ position, onDefeat, id }: EnemyProps) {
     else if (movementMode === "stealth") noiseLevel = 0.1 * playerStats.stealthNoise;
     
     const hearingRange = 8;
-    if (dist < hearingRange && noiseLevel > 0.3 && Math.random() < noiseLevel * 0.1) {
+    if (dist < hearingRange && noiseLevel > 0.3 && Math.random() < noiseLevel * 0.02) {
       setIsSearching(true);
       setLastKnownPos(playerPos.clone());
       if (Math.random() < 0.1) {
@@ -273,14 +294,17 @@ function BlindHunter({ position, onDefeat, id }: EnemyProps) {
       meshRef.current.rotation.y += Math.sin(state.clock.elapsedTime * 0.5) * 0.01;
     }
     
-    if (dist < 1.5 && isSearching) {
-      if (Math.random() < 0.03) {
-        takeDamage(15);
-        showDialogue("It found you!");
-      }
+    if (attackCooldownRef.current > 0) {
+      attackCooldownRef.current -= delta;
     }
     
-    if (isAttacking && dist < 2) {
+    if (dist < 1.5 && isSearching && attackCooldownRef.current <= 0) {
+      takeDamage(15);
+      showDialogue("It found you!");
+      attackCooldownRef.current = 1.5;
+    }
+    
+    if (isAttacking && !wasAttackingRef.current && dist < 2) {
       const damage = getWeaponDamage(weapon, attackType);
       setHealth((h) => {
         const newHealth = h - damage;
@@ -290,6 +314,7 @@ function BlindHunter({ position, onDefeat, id }: EnemyProps) {
         return newHealth;
       });
     }
+    wasAttackingRef.current = isAttacking;
   });
   
   if (health <= 0) return null;
@@ -322,7 +347,9 @@ function WaterWraith({ position, onDefeat, id }: EnemyProps) {
   const [health, setHealth] = useState(50);
   const [isVisible, setIsVisible] = useState(true);
   const [phaseTimer, setPhaseTimer] = useState(0);
+  const wasAttackingRef = useRef(false);
   const timeOffset = useMemo(() => id * 2.3, [id]);
+  const attackCooldownRef = useRef(0);
   
   const { isAttacking, attackType, weapon, takeDamage, showDialogue, phase } = useCaveGame();
   
@@ -344,15 +371,20 @@ function WaterWraith({ position, onDefeat, id }: EnemyProps) {
     meshRef.current.position.y = position[1] + Math.sin(time * 0.6) * 2;
     meshRef.current.position.z = position[2] + Math.cos(time * 0.7) * 3;
     
-    const playerPos = new THREE.Vector3(0, -1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
-    if (isVisible && dist < 2 && Math.random() < 0.02) {
-      takeDamage(12);
-      showDialogue("The wraith whispers death...");
+    if (attackCooldownRef.current > 0) {
+      attackCooldownRef.current -= delta;
     }
     
-    if (isAttacking && isVisible && dist < 2.5) {
+    if (isVisible && dist < 2 && attackCooldownRef.current <= 0) {
+      takeDamage(12);
+      showDialogue("The wraith whispers death...");
+      attackCooldownRef.current = 2;
+    }
+    
+    if (isAttacking && !wasAttackingRef.current && isVisible && dist < 2.5) {
       const damage = getWeaponDamage(weapon, attackType);
       setHealth((h) => {
         const newHealth = h - damage;
@@ -362,6 +394,7 @@ function WaterWraith({ position, onDefeat, id }: EnemyProps) {
         return newHealth;
       });
     }
+    wasAttackingRef.current = isAttacking;
   });
   
   if (health <= 0) return null;
@@ -389,6 +422,7 @@ function AncientGuardian({ position, onDefeat, id }: EnemyProps) {
   const [attackPhase, setAttackPhase] = useState(0);
   const [attackCooldown, setAttackCooldown] = useState(0);
   const [hasSpoken, setHasSpoken] = useState(false);
+  const wasAttackingRef = useRef(false);
   
   const { isAttacking, attackType, weapon, takeDamage, showDialogue, phase, currentLevel } = useCaveGame();
   
@@ -400,7 +434,7 @@ function AncientGuardian({ position, onDefeat, id }: EnemyProps) {
       showDialogue("Why have you entered my domain?");
     }
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
     meshRef.current.lookAt(playerPos);
@@ -426,7 +460,7 @@ function AncientGuardian({ position, onDefeat, id }: EnemyProps) {
       setAttackCooldown(currentLevel >= 16 ? 2 : 3);
     }
     
-    if (isAttacking && dist < 4) {
+    if (isAttacking && !wasAttackingRef.current && dist < 4) {
       const damage = getWeaponDamage(weapon, attackType);
       setHealth((h) => {
         const newHealth = h - damage;
@@ -439,6 +473,7 @@ function AncientGuardian({ position, onDefeat, id }: EnemyProps) {
         return newHealth;
       });
     }
+    wasAttackingRef.current = isAttacking;
   });
   
   if (health <= 0) return null;
@@ -531,7 +566,7 @@ export function Enemies() {
   const handleDefeat = (id: number, type: string) => {
     if (defeatedIds.has(id)) return;
     
-    setDefeatedIds((prev) => new Set([...prev, id]));
+    setDefeatedIds((prev) => new Set(Array.from(prev).concat([id])));
     
     const shardReward = {
       shadowEel: 5,

@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useRef } from "react";
-import { Canvas } from "@react-three/fiber";
-import { KeyboardControls, Stats } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { KeyboardControls } from "@react-three/drei";
 import { useCaveGame, LEVELS } from "@/lib/stores/useCaveGame";
+import { PlayerPositionRef } from "@/lib/stores/usePlayerPosition";
 import { Player, Controls } from "./Player";
 import { CaveEnvironment } from "./CaveEnvironment";
 import { Enemies } from "./Enemies";
@@ -25,30 +26,23 @@ const keyMap = [
 ];
 
 function LevelCompletionTrigger() {
-  const { phase, currentLevel, completeLevel, playerStats } = useCaveGame();
-  const checkIntervalRef = useRef<number>();
+  const { phase, currentLevel, completeLevel } = useCaveGame();
+  const hasCompletedRef = useRef(false);
   
   useEffect(() => {
-    if (phase !== "playing") return;
+    hasCompletedRef.current = false;
+  }, [currentLevel]);
+  
+  useFrame(() => {
+    if (phase !== "playing" || hasCompletedRef.current) return;
     
-    const levelData = LEVELS[currentLevel - 1];
+    const playerZ = PlayerPositionRef.getZ();
     
-    checkIntervalRef.current = window.setInterval(() => {
-      const playerZ = 0;
-      
-      if (playerZ < -15) {
-        if (levelData?.enemies.length === 0 || true) {
-          completeLevel();
-        }
-      }
-    }, 500);
-    
-    return () => {
-      if (checkIntervalRef.current) {
-        clearInterval(checkIntervalRef.current);
-      }
-    };
-  }, [phase, currentLevel, completeLevel]);
+    if (playerZ < -17) {
+      hasCompletedRef.current = true;
+      completeLevel();
+    }
+  });
   
   return null;
 }
@@ -80,7 +74,7 @@ export function GameScene() {
         <Canvas
           shadows
           camera={{
-            position: [0, 1.5, 5],
+            position: [0, 1.5, 8],
             fov: 75,
             near: 0.1,
             far: 100,
@@ -98,7 +92,7 @@ export function GameScene() {
           
           <Suspense fallback={<LoadingFallback />}>
             <CaveEnvironment />
-            <Player position={[0, 1, 10]} />
+            <Player position={[0, 1, 5]} />
             <Enemies />
             <NPCs />
             <Puzzles />

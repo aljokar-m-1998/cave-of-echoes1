@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
 import { useCaveGame, LEVELS } from "@/lib/stores/useCaveGame";
+import { PlayerPositionRef } from "@/lib/stores/usePlayerPosition";
 
 export enum Controls {
   forward = "forward",
@@ -23,11 +24,18 @@ interface PlayerProps {
   position?: [number, number, number];
 }
 
-export function Player({ position = [0, 1, 0] }: PlayerProps) {
+export function Player({ position = [0, 1, 5] }: PlayerProps) {
   const playerRef = useRef<THREE.Group>(null);
   const velocityRef = useRef(new THREE.Vector3());
   const directionRef = useRef(new THREE.Vector3());
   const headBobRef = useRef(0);
+  
+  const prevKeysRef = useRef({
+    flashlight: false,
+    lightAttack: false,
+    heavyAttack: false,
+    dodge: false,
+  });
   
   const [, getKeys] = useKeyboardControls<Controls>();
   
@@ -54,6 +62,13 @@ export function Player({ position = [0, 1, 0] }: PlayerProps) {
   const hasDarkness = levelData?.hasDarkness || false;
   
   useEffect(() => {
+    if (playerRef.current) {
+      playerRef.current.position.set(position[0], position[1], position[2]);
+      PlayerPositionRef.set(position[0], position[1], position[2]);
+    }
+  }, [currentLevel]);
+  
+  useEffect(() => {
     if (isUnderwater) {
       setMovementMode("swimming");
     } else {
@@ -67,20 +82,27 @@ export function Player({ position = [0, 1, 0] }: PlayerProps) {
     const keys = getKeys();
     const velocity = velocityRef.current;
     const direction = directionRef.current;
+    const prevKeys = prevKeysRef.current;
     
-    if (keys.flashlight) {
+    if (keys.flashlight && !prevKeys.flashlight) {
       toggleFlashlight();
     }
+    prevKeys.flashlight = keys.flashlight;
     
-    if (keys.lightAttack && !isAttacking) {
+    if (keys.lightAttack && !prevKeys.lightAttack && !isAttacking) {
       attack("light");
-    } else if (keys.heavyAttack && !isAttacking) {
+    }
+    prevKeys.lightAttack = keys.lightAttack;
+    
+    if (keys.heavyAttack && !prevKeys.heavyAttack && !isAttacking) {
       attack("heavy");
     }
+    prevKeys.heavyAttack = keys.heavyAttack;
     
-    if (keys.dodge && !isDodging) {
+    if (keys.dodge && !prevKeys.dodge && !isDodging) {
       dodge();
     }
+    prevKeys.dodge = keys.dodge;
     
     let speed = playerStats.moveSpeed * 4;
     let friction = 0.9;
@@ -149,6 +171,9 @@ export function Player({ position = [0, 1, 0] }: PlayerProps) {
     
     playerRef.current.position.add(velocity);
     
+    playerRef.current.position.x = Math.max(-14, Math.min(14, playerRef.current.position.x));
+    playerRef.current.position.z = Math.max(-25, Math.min(15, playerRef.current.position.z));
+    
     const minY = isUnderwater ? -5 : 0.5;
     const maxY = isUnderwater ? 0 : 2;
     playerRef.current.position.y = Math.max(minY, Math.min(maxY, playerRef.current.position.y));
@@ -156,6 +181,8 @@ export function Player({ position = [0, 1, 0] }: PlayerProps) {
     if (!isUnderwater) {
       playerRef.current.position.y = 1;
     }
+    
+    PlayerPositionRef.setFromVector(playerRef.current.position);
     
     if (movementMode === "walking" || movementMode === "running") {
       const bobSpeed = movementMode === "running" ? 12 : 8;

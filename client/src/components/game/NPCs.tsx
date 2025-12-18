@@ -1,7 +1,8 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useCaveGame, LEVELS } from "@/lib/stores/useCaveGame";
+import { PlayerPositionRef } from "@/lib/stores/usePlayerPosition";
 
 interface NPCProps {
   position: [number, number, number];
@@ -12,12 +13,12 @@ function LostDiver({ position }: NPCProps) {
   const meshRef = useRef<THREE.Group>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
   
-  const { showDialogue, queueDialogue, phase } = useCaveGame();
+  const { queueDialogue, phase } = useCaveGame();
   
   useFrame(() => {
     if (!meshRef.current || phase !== "playing") return;
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
     if (dist < 3 && !hasInteracted) {
@@ -68,7 +69,7 @@ function CaveSpirit({ position }: NPCProps) {
     const scale = 1 + Math.sin(state.clock.elapsedTime * 3) * 0.1;
     meshRef.current.scale.setScalar(scale);
     
-    const playerPos = new THREE.Vector3(0, 1, 0);
+    const playerPos = PlayerPositionRef.get();
     const dist = meshRef.current.position.distanceTo(playerPos);
     
     if (dist < 4 && !hasInteracted) {
@@ -184,9 +185,10 @@ function EchoChild({ position }: NPCProps) {
     
     if (isVisible) {
       meshRef.current.position.y = position[1] + Math.sin(time * 2) * 0.2;
-      const opacity = 0.3 + Math.sin(time * 4) * 0.2;
       const material = (meshRef.current.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
-      material.opacity = opacity;
+      if (material) {
+        material.opacity = 0.3 + Math.sin(time * 4) * 0.2;
+      }
     }
   });
   

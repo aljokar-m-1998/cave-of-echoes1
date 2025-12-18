@@ -409,21 +409,21 @@ export const useCaveGame = create<CaveGameState>()(
     
     purchaseConsumable: (type) => {
       const { inventory } = get();
-      const itemKey = type as keyof typeof SHOP_ITEMS.consumables;
-      const item = SHOP_ITEMS.consumables[itemKey];
+      const typeStr = type as string;
+      const item = SHOP_ITEMS.consumables[typeStr as keyof typeof SHOP_ITEMS.consumables];
       
-      if (inventory.caveShards < item.cost) return false;
+      if (!item || inventory.caveShards < item.cost) return false;
       
-      const inventoryKey = type === "oxygenTank" ? "oxygenTanks" 
-        : type === "flashlightBattery" ? "flashlightBatteries"
-        : type === "healingItem" ? "healingItems"
+      const inventoryKey = typeStr === "oxygenTank" ? "oxygenTanks" 
+        : typeStr === "flashlightBattery" ? "flashlightBatteries"
+        : typeStr === "healingItem" ? "healingItems"
         : "flashBombs";
       
       set({
         inventory: {
           ...inventory,
           caveShards: inventory.caveShards - item.cost,
-          [inventoryKey]: inventory[inventoryKey] + 1,
+          [inventoryKey]: (inventory as any)[inventoryKey] + 1,
         },
       });
       
