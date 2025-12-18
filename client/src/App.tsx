@@ -1,73 +1,47 @@
-import { Canvas } from "@react-three/fiber";
-import { Suspense, useEffect, useState } from "react";
-import { KeyboardControls } from "@react-three/drei";
-// import { useAudio } from "./lib/stores/useAudio";
+import { Suspense, useEffect } from "react";
 import "@fontsource/inter";
 
-// Import our game components
+import { GameScene } from "@/components/game/GameScene";
+import { GameUI } from "@/components/game/GameUI";
+import { MainMenu, GameOverScreen } from "@/components/game/Menu";
+import { Shop, LevelComplete } from "@/components/game/Shop";
+import { VictoryScreen } from "@/components/game/VictoryScreen";
+import { GameAudio, SoundToggle } from "@/components/game/GameAudio";
+import { useCaveGame } from "@/lib/stores/useCaveGame";
 
-// Define control keys for the game
-// const controls = [
-//   { name: "forward", keys: ["KeyW", "ArrowUp"] },
-//   { name: "backward", keys: ["KeyS", "ArrowDown"] },
-//   { name: "leftward", keys: ["KeyA", "ArrowLeft"] },
-//   { name: "rightward", keys: ["KeyD", "ArrowRight"] },
-//   { name: "punch", keys: ["KeyJ"] },
-//   { name: "kick", keys: ["KeyK"] },
-//   { name: "block", keys: ["KeyL"] },
-//   { name: "special", keys: ["Space"] },
-// ];
+function LoadingScreen() {
+  return (
+    <div className="absolute inset-0 bg-black flex items-center justify-center">
+      <div className="text-center">
+        <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4 mx-auto" />
+        <p className="text-white text-xl">Loading Cave of Echoes...</p>
+      </div>
+    </div>
+  );
+}
 
-// Main App component
 function App() {
-  //const { gamePhase } = useFighting();
-  const [showCanvas, setShowCanvas] = useState(false);
+  const { phase } = useCaveGame();
 
-  // Show the canvas once everything is loaded
   useEffect(() => {
-    setShowCanvas(true);
-  }, []);
+    console.log("Cave of Echoes initialized");
+    console.log("Current phase:", phase);
+  }, [phase]);
 
   return (
-    <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}/>
-    // {showCanvas && (
-    //   <KeyboardControls map={controls}>
-    //     {gamePhase === 'menu' && <Menu />}
-
-    //     {gamePhase === 'character_selection' && <CharacterSelection />}
-
-    //     {(gamePhase === 'fighting' || gamePhase === 'round_end' || gamePhase === 'match_end') && (
-    //       <>
-    //         <Canvas
-    //           shadows
-    //           camera={{
-    //             position: [0, 2, 8],
-    //             fov: 45,
-    //             near: 0.1,
-    //             far: 1000
-    //           }}
-    //           gl={{
-    //             antialias: true,
-    //             powerPreference: "default"
-    //           }}
-    //         >
-    //           <color attach="background" args={["#111111"]} />
-
-    //           {/* Lighting */}
-    //           <Lights />
-
-    //           <Suspense fallback={null}>
-    //           </Suspense>
-    //         </Canvas>
-    //         <GameUI />
-    //       </>
-    //     )}
-
-    //     <ShortcutManager />
-    //     <SoundManager />
-    //   </KeyboardControls>
-    // )}
-    //</div>
+    <div className="w-screen h-screen relative overflow-hidden bg-black">
+      <Suspense fallback={<LoadingScreen />}>
+        <MainMenu />
+        <GameScene />
+        <GameUI />
+        <LevelComplete />
+        <Shop />
+        <GameOverScreen />
+        <VictoryScreen />
+        <GameAudio />
+        <SoundToggle />
+      </Suspense>
+    </div>
   );
 }
 
